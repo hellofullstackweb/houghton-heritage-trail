@@ -92,7 +92,7 @@ body, html {
   transform: scale(0.92);
 }
 
-/* Recenter Floating Button (sits cleanly above minimized welcome bar) */
+/* Recenter Floating Button */
 .fab-recenter {
   position: absolute;
   bottom: 85px;
@@ -650,8 +650,21 @@ audio {
   background: #1f2937;
   padding: 3px;
   border-radius: 10px;
-  touch-action: none; /* Prevents drawer scrolling while dragging tiles */
+  touch-action: none;
   user-select: none;
+  transition: gap 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Completed state: seamless image with green glow */
+.jigsaw-grid.solved {
+  gap: 0px;
+  background: #16a34a;
+  box-shadow: 0 0 0 4px #86efac, 0 8px 20px rgba(22, 163, 74, 0.35);
+}
+
+.jigsaw-grid.solved .jigsaw-tile {
+  border-radius: 0;
+  cursor: default;
 }
 
 .jigsaw-tile {
@@ -691,6 +704,24 @@ audio {
   text-decoration: underline;
   margin-top: 10px;
   cursor: pointer;
+}
+
+/* Inline Celebration Banner (Option A) */
+.congrats-banner {
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  border: 1.5px solid #22c55e;
+  color: #14532d;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  margin-bottom: 14px;
+  animation: popBanner 0.35s ease;
+}
+
+@keyframes popBanner {
+  0% { transform: scale(0.95); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 /* --- Responsive Tablet / Desktop Styling (min-width: 768px) --- */
