@@ -5,7 +5,6 @@ let userCoords = null;
 let map, userMarker;
 let markers = [];
 let isTrackingLocation = false;
-let trailPolyline = null;
 
 // Persisted Progress State
 let discoveredStops = new Set(JSON.parse(localStorage.getItem('houghton_discovered') || '[]'));
@@ -58,14 +57,14 @@ async function loadTrailData() {
   }
 }
 
-// 3. Render Mystery Pins & Connecting Path
+// 3. Render Uniform Anonymous Mystery Pins (No dashed route line)
 function renderMarkers() {
+  markers.forEach(m => map.removeLayer(m));
   markers = [];
-  const latLngs = [];
 
   trailData.forEach((stop, index) => {
-    const isCompleted = stop.puzzle ? solvedPuzzles.has(stop.id) : discoveredStops.has(stop.id);
-    const pinSymbol = isCompleted ? '✓' : (stop.puzzle ? '🧩' : '?');
+    const isCompleted = isStopCompleted(stop);
+    const pinSymbol = isCompleted ? '✓' : '?';
 
     const customIcon = L.divIcon({
       className: `custom-pin ${isCompleted ? 'discovered' : ''}`,
@@ -79,18 +78,7 @@ function renderMarkers() {
       .on('click', () => openStoryDrawer(index));
 
     markers.push(marker);
-    latLngs.push([stop.coords.lat, stop.coords.lng]);
   });
-
-  if (trailPolyline) map.removeLayer(trailPolyline);
-  if (latLngs.length > 1) {
-    trailPolyline = L.polyline(latLngs, {
-      color: '#dc2626',
-      weight: 3,
-      opacity: 0.55,
-      dashArray: '6, 8'
-    }).addTo(map);
-  }
 
   if (markers.length > 0) {
     const group = L.featureGroup(markers);
@@ -98,7 +86,11 @@ function renderMarkers() {
   }
 }
 
-// 4. Populate List View
+function isStopCompleted(stop) {
+  return stop.puzzle ? solvedPuzzles.has(stop.id) : discoveredStops.has(stop.id);
+}
+
+// 4. Populate List View (Uniform icons for unvisited stops)
 function renderListView() {
   const container = document.getElementById('stops-list');
   if (!container) return;
@@ -107,10 +99,10 @@ function renderListView() {
   trailData.forEach((stop, index) => {
     const distanceText = userCoords 
       ? `${Math.round(calculateDistance(userCoords.lat, userCoords.lng, stop.coords.lat, stop.coords.lng))}m away`
-      : (stop.puzzle ? 'Puzzle Stop' : 'Mystery Stop');
+      : 'Mystery Stop';
 
-    const isCompleted = stop.puzzle ? solvedPuzzles.has(stop.id) : discoveredStops.has(stop.id);
-    const statusIcon = isCompleted ? '✅' : (stop.puzzle ? '🧩' : '📍');
+    const isCompleted = isStopCompleted(stop);
+    const statusIcon = isCompleted ? '✅' : '📍';
 
     const card = document.createElement('div');
     card.className = 'list-card';
@@ -129,7 +121,7 @@ function renderListView() {
   });
 }
 
-// 5. Open Story & Puzzle Drawer
+// 5. Open Story & Jigsaw Drawer
 function openStoryDrawer(index) {
   currentStopIndex = index;
   const stop = trailData[index];
@@ -153,7 +145,7 @@ function openStoryDrawer(index) {
   if (hasUnsolvedPuzzle) {
     puzzleGate.classList.remove('hidden');
     unlockedContent.classList.add('hidden');
-    renderPuzzle(stop);
+    renderJigsawPuzzle(stop);
   } else {
     puzzleGate.classList.add('hidden');
     unlockedContent.classList.remove('hidden');
@@ -171,8 +163,10 @@ function openStoryDrawer(index) {
     audioEl.load();
   }
 
+  // Update Next button based on whether ANY unvisited stops remain
   const nextBtn = document.getElementById('btn-next-stop');
-  nextBtn.innerText = (index === trailData.length - 1) ? "Complete Trail 🎉" : "Next Mystery Stop ➔";
+  const remainingCount = trailData.filter(s => !isStopCompleted(s)).length;
+  nextBtn.innerText = remainingCount === 0 ? "Complete Trail 🎉" : "Next Mystery Stop ➔";
 
   map.panTo([stop.coords.lat, stop.coords.lng]);
   document.getElementById('story-drawer').classList.remove('hidden');
@@ -180,169 +174,140 @@ function openStoryDrawer(index) {
 
 function updatePinAppearance(index, isDone) {
   const pinEl = markers[index]?.getElement();
-  if (pinEl && isDone) {
-    pinEl.classList.add('discovered');
-    pinEl.innerHTML = '<span>✓</span>';
+  if (pinEl) {
+    if (isDone) {
+      pinEl.classList.add('discovered');
+      pinEl.innerHTML = '<span>✓</span>';
+    } else {
+      pinEl.classList.remove('discovered');
+      pinEl.innerHTML = '<span>?</span>';
+    }
   }
 }
 
-// --- Puzzle Engine (4 Interactive Modes) ---
-function renderPuzzle(stop) {
+// --- 3x3 Jigsaw Puzzle (Supports Finger Drag-and-Drop, Mouse Drag, and Tap-to-Swap) ---
+function renderJigsawPuzzle(stop) {
   const promptEl = document.getElementById('puzzle-prompt');
   const workspace = document.getElementById('puzzle-workspace');
-  const feedback = document.getElementById('puzzle-feedback');
 
   promptEl.innerText = stop.puzzle.prompt;
   workspace.innerHTML = '';
-  feedback.classList.add('hidden');
-  feedback.className = 'puzzle-feedback hidden';
 
-  const type = stop.puzzle.type;
+  let order = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  do {
+    order.sort(() => Math.random() - 0.5);
+  } while (order.every((val, idx) => val === idx));
 
-  // MODE A: 3x3 Tile-Swap Jigsaw
-  if (type === 'jigsaw') {
-    let order = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    do {
-      order.sort(() => Math.random() - 0.5);
-    } while (order.every((val, idx) => val === idx));
+  let selectedTileIdx = null;
+  let dragSourceIdx = null;
 
-    let selectedTileIdx = null;
-    const grid = document.createElement('div');
-    grid.className = 'jigsaw-grid';
+  const grid = document.createElement('div');
+  grid.className = 'jigsaw-grid';
 
-    const drawTiles = () => {
-      grid.innerHTML = '';
-      order.forEach((pieceId, currentPos) => {
-        const tile = document.createElement('div');
-        tile.className = `jigsaw-tile ${selectedTileIdx === currentPos ? 'selected' : ''}`;
-        const col = pieceId % 3;
-        const row = Math.floor(pieceId / 3);
-        tile.style.backgroundImage = `url('${stop.puzzle.image}')`;
-        tile.style.backgroundPosition = `${col * 50}% ${row * 50}%`;
-
-        tile.addEventListener('click', () => {
-          if (selectedTileIdx === null) {
-            selectedTileIdx = currentPos;
-            drawTiles();
-          } else {
-            const temp = order[selectedTileIdx];
-            order[selectedTileIdx] = order[currentPos];
-            order[currentPos] = temp;
-            selectedTileIdx = null;
-            drawTiles();
-
-            if (order.every((val, idx) => val === idx)) {
-              completeStopPuzzle(stop);
-            }
-          }
-        });
-        grid.appendChild(tile);
-      });
-    };
-
+  const swapPieces = (idxA, idxB) => {
+    if (idxA === null || idxB === null || idxA === idxB) return;
+    const temp = order[idxA];
+    order[idxA] = order[idxB];
+    order[idxB] = temp;
+    selectedTileIdx = null;
+    dragSourceIdx = null;
     drawTiles();
-    workspace.appendChild(grid);
-  }
 
-  // MODE B: Visual Multiple Choice
-  else if (type === 'choice') {
-    if (stop.puzzle.image) {
-      const img = document.createElement('img');
-      img.src = stop.puzzle.image;
-      img.className = 'puzzle-ref-img';
-      img.alt = 'Clue visual';
-      workspace.appendChild(img);
+    if (order.every((val, idx) => val === idx)) {
+      completeStopPuzzle(stop);
     }
+  };
 
-    const stack = document.createElement('div');
-    stack.className = 'choice-stack';
+  const drawTiles = () => {
+    grid.innerHTML = '';
+    order.forEach((pieceId, currentPos) => {
+      const tile = document.createElement('div');
+      tile.className = `jigsaw-tile ${selectedTileIdx === currentPos ? 'selected' : ''}`;
+      tile.dataset.pos = currentPos;
+      tile.draggable = true;
 
-    stop.puzzle.options.forEach((optionText, idx) => {
-      const btn = document.createElement('button');
-      btn.className = 'choice-btn';
-      btn.innerText = optionText;
-      btn.addEventListener('click', () => {
-        if (idx === stop.puzzle.correctIndex) {
-          completeStopPuzzle(stop);
+      const col = pieceId % 3;
+      const row = Math.floor(pieceId / 3);
+      tile.style.backgroundImage = `url('${stop.puzzle.image}')`;
+      tile.style.backgroundPosition = `${col * 50}% ${row * 50}%`;
+
+      // 1. Tap-to-Swap support
+      tile.addEventListener('click', () => {
+        if (selectedTileIdx === null) {
+          selectedTileIdx = currentPos;
+          drawTiles();
+        } else if (selectedTileIdx === currentPos) {
+          selectedTileIdx = null;
+          drawTiles();
         } else {
-          feedback.innerText = "Not quite! Look closely at the clue and try again.";
-          feedback.className = 'puzzle-feedback error';
-          feedback.classList.remove('hidden');
+          swapPieces(selectedTileIdx, currentPos);
         }
       });
-      stack.appendChild(btn);
-    });
-    workspace.appendChild(stack);
-  }
 
-  // MODE C: Timeline Sorter
-  else if (type === 'timeline') {
-    let items = [...stop.puzzle.events].sort(() => Math.random() - 0.5);
-    const list = document.createElement('div');
-    list.className = 'timeline-list';
-
-    const drawTimeline = () => {
-      list.innerHTML = '';
-      items.forEach((ev, idx) => {
-        const row = document.createElement('div');
-        row.className = 'timeline-item';
-        row.innerHTML = `
-          <span>${ev.text}</span>
-          <div class="timeline-arrows">
-            <button type="button" aria-label="Move up">▲</button>
-            <button type="button" aria-label="Move down">▼</button>
-          </div>
-        `;
-        const [upBtn, downBtn] = row.querySelectorAll('button');
-        upBtn.addEventListener('click', () => {
-          if (idx > 0) {
-            [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
-            drawTimeline();
-          }
-        });
-        downBtn.addEventListener('click', () => {
-          if (idx < items.length - 1) {
-            [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
-            drawTimeline();
-          }
-        });
-        list.appendChild(row);
+      // 2. Desktop Mouse Drag-and-Drop support
+      tile.addEventListener('dragstart', () => {
+        dragSourceIdx = currentPos;
+        tile.classList.add('dragging');
       });
-    };
 
-    const checkBtn = document.createElement('button');
-    checkBtn.className = 'btn-primary';
-    checkBtn.innerText = 'Check Timeline Order';
-    checkBtn.addEventListener('click', () => {
-      const isSorted = items.every((item, i) => i === 0 || items[i - 1].year <= item.year);
-      if (isSorted) {
-        completeStopPuzzle(stop);
-      } else {
-        feedback.innerText = "Those dates aren't in chronological order yet—try swapping them!";
-        feedback.className = 'puzzle-feedback error';
-        feedback.classList.remove('hidden');
-      }
+      tile.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        tile.classList.add('drop-target');
+      });
+
+      tile.addEventListener('dragleave', () => {
+        tile.classList.remove('drop-target');
+      });
+
+      tile.addEventListener('drop', (e) => {
+        e.preventDefault();
+        tile.classList.remove('drop-target');
+        swapPieces(dragSourceIdx, currentPos);
+      });
+
+      tile.addEventListener('dragend', () => {
+        tile.classList.remove('dragging');
+      });
+
+      // 3. Mobile Finger Touch Drag-and-Drop support
+      tile.addEventListener('touchstart', (e) => {
+        dragSourceIdx = currentPos;
+        tile.classList.add('dragging');
+      }, { passive: true });
+
+      tile.addEventListener('touchmove', (e) => {
+        if (dragSourceIdx === null) return;
+        const touch = e.touches[0];
+        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+        grid.querySelectorAll('.jigsaw-tile').forEach(t => t.classList.remove('drop-target'));
+        if (targetEl && targetEl.classList.contains('jigsaw-tile') && targetEl !== tile) {
+          targetEl.classList.add('drop-target');
+        }
+      }, { passive: true });
+
+      tile.addEventListener('touchend', (e) => {
+        tile.classList.remove('dragging');
+        grid.querySelectorAll('.jigsaw-tile').forEach(t => t.classList.remove('drop-target'));
+        if (dragSourceIdx === null) return;
+
+        const touch = e.changedTouches[0];
+        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+        if (targetEl && targetEl.classList.contains('jigsaw-tile')) {
+          const dropPos = parseInt(targetEl.dataset.pos, 10);
+          if (!isNaN(dropPos) && dropPos !== dragSourceIdx) {
+            swapPieces(dragSourceIdx, dropPos);
+            return;
+          }
+        }
+        dragSourceIdx = null;
+      });
+
+      grid.appendChild(tile);
     });
+  };
 
-    drawTimeline();
-    workspace.appendChild(list);
-    workspace.appendChild(checkBtn);
-  }
-
-  // MODE D: Camera Photo Challenge
-  else if (type === 'photo') {
-    const label = document.createElement('label');
-    label.className = 'camera-upload-label';
-    label.innerHTML = `📷 Take Photo of Historic Detail <input type="file" accept="image/*" capture="environment" class="hidden">`;
-    
-    const input = label.querySelector('input');
-    input.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        completeStopPuzzle(stop);
-      }
-    });
-    workspace.appendChild(label);
-  }
+  drawTiles();
+  workspace.appendChild(grid);
 }
 
 function completeStopPuzzle(stop) {
@@ -351,9 +316,48 @@ function completeStopPuzzle(stop) {
   updatePinAppearance(currentStopIndex, true);
   renderListView();
 
+  const remainingCount = trailData.filter(s => !isStopCompleted(s)).length;
+  document.getElementById('btn-next-stop').innerText = remainingCount === 0 ? "Complete Trail 🎉" : "Next Mystery Stop ➔";
+
   document.getElementById('story-stop-num').innerText = `MYSTERY LOCATION • UNLOCKED`;
   document.getElementById('puzzle-gate').classList.add('hidden');
   document.getElementById('unlocked-story-content').classList.remove('hidden');
+}
+
+// --- Smart Next Unvisited Stop Finder ---
+function getNextUnvisitedStopIndex() {
+  const total = trailData.length;
+  for (let offset = 1; offset <= total; offset++) {
+    const candidateIndex = (currentStopIndex + offset) % total;
+    if (!isStopCompleted(trailData[candidateIndex])) {
+      return candidateIndex;
+    }
+  }
+  return -1; // All 10 stops have been discovered
+}
+
+// --- Reset Trail Progress ---
+function resetAllProgress() {
+  localStorage.removeItem('houghton_discovered');
+  localStorage.removeItem('houghton_solved');
+  discoveredStops.clear();
+  solvedPuzzles.clear();
+
+  // Stop any playing audio
+  const audioEl = document.getElementById('story-audio');
+  audioEl.pause();
+  audioEl.currentTime = 0;
+
+  // Hide open drawers/modals and reopen welcome card
+  document.getElementById('story-drawer').classList.add('hidden');
+  document.getElementById('mini-audio-bar').classList.add('hidden');
+  document.getElementById('completion-modal').classList.add('hidden');
+  document.getElementById('reset-modal').classList.add('hidden');
+  document.getElementById('welcome-sheet').classList.remove('hidden', 'minimized');
+
+  // Re-render pins back to red '?' and refresh list
+  renderMarkers();
+  renderListView();
 }
 
 // --- Gallery & Lightbox ---
@@ -486,14 +490,27 @@ function bindUIEvents() {
     completeStopPuzzle(trailData[currentStopIndex]);
   });
 
+  // Smart Next Stop: jumps to next unvisited stop, or completes trail if all 10 are done
   document.getElementById('btn-next-stop').addEventListener('click', () => {
-    if (currentStopIndex === trailData.length - 1) {
+    const nextUnvisitedIndex = getNextUnvisitedStopIndex();
+    if (nextUnvisitedIndex === -1) {
       closeStoryDrawer();
       document.getElementById('completion-modal').classList.remove('hidden');
     } else {
-      openStoryDrawer((currentStopIndex + 1) % trailData.length);
+      openStoryDrawer(nextUnvisitedIndex);
     }
   });
+
+  // Reset Button & Confirmation Modal
+  document.getElementById('btn-reset-prompt').addEventListener('click', () => {
+    document.getElementById('reset-modal').classList.remove('hidden');
+  });
+
+  document.getElementById('btn-cancel-reset').addEventListener('click', () => {
+    document.getElementById('reset-modal').classList.add('hidden');
+  });
+
+  document.getElementById('btn-confirm-reset').addEventListener('click', resetAllProgress);
 
   // Gallery Navigation
   document.getElementById('btn-gallery-prev').addEventListener('click', () => {
@@ -557,11 +574,6 @@ function bindUIEvents() {
       const group = L.featureGroup(markers);
       map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
     }
-  });
-
-  document.getElementById('btn-info').addEventListener('click', () => {
-    const sheet = document.getElementById('welcome-sheet');
-    sheet.classList.remove('hidden', 'minimized');
   });
 }
 
