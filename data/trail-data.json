@@ -7,7 +7,7 @@
     "coords": { "lat": 54.8422, "lng": -1.4672 },
     "puzzle": {
       "type": "jigsaw",
-      "prompt": "“A torn label lies before you, its message incomplete. Tap two tiles to swap them and piece together the old Robinson Bros label!”",
+      "prompt": "“A torn label lies before you, its message incomplete. Piece together the old Robinson Bros label to unlock the story!”",
       "image": "assets/robinson-label.png"
     },
     "description": "Ah, the craft of brewing! Thanks to Houghton's pure local spring water, Robinson Bros. Brewers Ltd operated here on a grand scale, producing famous Houghton Ales that supplied pubs across County Durham and Sunderland.",
@@ -24,17 +24,6 @@
     "era": "12th Century",
     "category": "Grade I Listed Parish Church",
     "coords": { "lat": 54.8421, "lng": -1.4692 },
-    "puzzle": {
-      "type": "choice",
-      "prompt": "“My remains lie resting in a simple altar tomb in the south transept. Examine this stained-glass window—what symbol is on the banner held by the central risen figure?”",
-      "image": "assets/church-window.jpg",
-      "options": [
-        "A Red Cross on a White Banner",
-        "A Golden Crown & Anchor",
-        "Three Blue Lions"
-      ],
-      "correctIndex": 0
-    },
     "description": "Dating back to Norman times, this cruciform parish church has stood at the centre of Houghton-le-Spring life for over 800 years. Inside lies the ornate 16th-century tomb of Bernard Gilpin, known as the 'Apostle of the North'.",
     "images": [
       "assets/church-window.jpg",
@@ -48,15 +37,6 @@
     "era": "Founded 1574",
     "category": "Historic Education & Community",
     "coords": { "lat": 54.8415, "lng": -1.4685 },
-    "puzzle": {
-      "type": "timeline",
-      "prompt": "“History is a puzzle, and the milestones of my school have fallen out of order. Use the ↑ ↓ arrows to arrange these events from earliest to latest!”",
-      "events": [
-        { "year": 1574, "text": "1574 — Royal Charter granted by Queen Elizabeth I" },
-        { "year": 1584, "text": "1584 — Bernard Gilpin passes away in Houghton" },
-        { "year": 2024, "text": "Today — Reborn as a community hub with Acumen CIC" }
-      ]
-    },
     "description": "Founded under a Royal Charter from Queen Elizabeth I by Bernard Gilpin and John Heath as the Royal Kepier Grammar School. For centuries it educated generations of scholars before becoming a vibrant community hub.",
     "images": [
       "assets/image1.jpg"
@@ -69,10 +49,6 @@
     "era": "Medieval – 1960s",
     "category": "Historic Grounds & Spring",
     "coords": { "lat": 54.8434, "lng": -1.4705 },
-    "puzzle": {
-      "type": "photo",
-      "prompt": "“This was my home and a place of refuge for the hungry and poor. Search the historic walls and stonework here—snap a photo of a historic plaque, mark, or stone carving to unlock the story!”"
-    },
     "description": "The historic grounds of the former Rector's residence, home to the natural freshwater spring that gives Houghton-le-Spring its name. Famous for the hospitality of Bernard Gilpin, who fed villagers and travellers here every Sunday.",
     "images": [
       "assets/image3.jpg"
@@ -85,17 +61,6 @@
     "era": "1660s",
     "category": "Charitable Heritage",
     "coords": { "lat": 54.8413, "lng": -1.4683 },
-    "puzzle": {
-      "type": "choice",
-      "prompt": "“Charity was the very foundation of a just life. Look at the historic stone almshouses beside Kepier Hall—how many gables face the street in this photograph?”",
-      "image": "assets/almshouses.jpg",
-      "options": [
-        "Two stone gables",
-        "Four brick towers",
-        "One circular dome"
-      ],
-      "correctIndex": 0
-    },
     "description": "Endowed in the 1660s by George Lilburne and George Davenport immediately adjacent to Kepier Hall, these historic stone almshouses provided free shelter and support for six poor, elderly residents of the parish.",
     "images": [
       "assets/almshouses.jpg"
@@ -144,16 +109,6 @@
     "era": "c. 1600 – 1620",
     "category": "Grade I Listed Jacobean Mansion",
     "coords": { "lat": 54.8430, "lng": -1.4660 },
-    "puzzle": {
-      "type": "choice",
-      "prompt": "“Examine this grand early 17th-century mansion. Who built Houghton Hall around 1600–1620?”",
-      "options": [
-        "Robert Hutton (nephew of the Archbishop of York)",
-        "King Henry VIII",
-        "George Stephenson"
-      ],
-      "correctIndex": 0
-    },
     "description": "Built in the early 17th century by Robert Hutton, nephew of Matthew Hutton, Archbishop of York. With its symmetrical stone facade, mullioned windows, and Dutch-style gables, it is one of the finest surviving Jacobean manor houses in North East England.",
     "images": [
       "assets/image1.jpg"
