@@ -76,12 +76,20 @@ body, html {
   pointer-events: auto;
   border: none;
   background: rgba(255, 255, 255, 0.95);
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   box-shadow: 0 4px 14px rgba(0,0,0,0.15);
   cursor: pointer;
   font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
 }
 
 /* Recenter Floating Button (sits cleanly above minimized welcome bar) */
@@ -213,8 +221,8 @@ h2 { font-size: 20px; margin-bottom: 4px; }
   border-radius: 8px;
 }
 
-/* Primary Action Buttons */
-.btn-primary, .btn-secondary {
+/* Primary & Modal Action Buttons */
+.btn-primary, .btn-secondary, .btn-danger {
   width: 100%;
   padding: 15px;
   border: none;
@@ -234,6 +242,22 @@ h2 { font-size: 20px; margin-bottom: 4px; }
   background: #f3f4f6;
   color: var(--text-dark);
   margin-top: 16px;
+}
+
+.btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+.btn-danger:active { background: #b91c1c; }
+
+.confirm-btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.confirm-btn-row .btn-secondary {
+  margin-top: 0;
 }
 
 /* Audio Section */
@@ -310,7 +334,7 @@ audio {
 .list-card p { font-size: 13px; color: var(--text-muted); }
 .list-card .distance { font-size: 12px; font-weight: 700; color: var(--primary); }
 
-/* Classic Red Map Teardrop Pin for Mystery Stops */
+/* Classic Red Map Teardrop Pin for Anonymous Mystery Stops */
 .custom-pin {
   background: #dc2626;
   color: #ffffff;
@@ -333,7 +357,7 @@ audio {
   line-height: 1;
 }
 
-/* Turns green once the walker has discovered/solved that stop */
+/* Turns green once the walker has discovered/completed that stop */
 .custom-pin.discovered {
   background: #16a34a;
 }
@@ -347,7 +371,7 @@ audio {
   box-shadow: 0 0 10px rgba(37,99,235,0.7);
 }
 
-/* Completion Modal */
+/* Modals (Completion & Reset) */
 .modal-overlay {
   position: absolute;
   inset: 0;
@@ -366,6 +390,7 @@ audio {
   padding: 24px;
   text-align: center;
   max-width: 340px;
+  width: 100%;
 }
 
 .celebration-icon { font-size: 42px; margin-bottom: 10px; }
@@ -424,7 +449,7 @@ audio {
   border-radius: 4px;
 }
 
-/* Desktop Arrow Navigation (Hidden on mobile phones) */
+/* Desktop Arrow Navigation */
 .gallery-nav-btn {
   display: none;
   position: absolute;
@@ -452,7 +477,7 @@ audio {
 .prev-btn { left: 10px; }
 .next-btn { right: 10px; }
 
-/* --- Fullscreen Lightbox & Sizing Fix --- */
+/* --- Fullscreen Lightbox --- */
 .lightbox-modal {
   position: fixed;
   inset: 0;
@@ -574,7 +599,7 @@ audio {
   font-size: 16px;
 }
 
-/* --- Interactive Puzzle Box inside Story Drawer --- */
+/* --- Interactive Jigsaw Puzzle Box --- */
 .puzzle-box {
   background: #fffbeb;
   border: 1.5px solid #fcd34d;
@@ -599,15 +624,21 @@ audio {
   font-size: 14px;
   line-height: 1.5;
   color: #1f2937;
-  margin-bottom: 14px;
+  margin-bottom: 6px;
   font-weight: 500;
 }
 
-.puzzle-workspace {
+.puzzle-hint-sub {
+  font-size: 12px;
+  color: #78350f;
   margin-bottom: 12px;
 }
 
-/* 1. Tile-Swap Jigsaw Grid (3x3) */
+.puzzle-workspace {
+  margin-bottom: 10px;
+}
+
+/* 3x3 Jigsaw Grid (Touch-Drag & Tap-to-Swap) */
 .jigsaw-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -619,6 +650,8 @@ audio {
   background: #1f2937;
   padding: 3px;
   border-radius: 10px;
+  touch-action: none; /* Prevents drawer scrolling while dragging tiles */
+  user-select: none;
 }
 
 .jigsaw-tile {
@@ -626,112 +659,26 @@ audio {
   height: 100%;
   background-size: 300% 300%;
   border-radius: 4px;
-  cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s;
+  cursor: grab;
+  transition: transform 0.15s ease, outline 0.15s ease, opacity 0.15s ease;
 }
 
-.jigsaw-tile.selected {
+.jigsaw-tile:active {
+  cursor: grabbing;
+}
+
+.jigsaw-tile.selected,
+.jigsaw-tile.dragging {
   outline: 3px solid #f59e0b;
-  transform: scale(0.94);
+  transform: scale(0.93);
+  opacity: 0.85;
   z-index: 2;
 }
 
-/* 2. Stained Glass / Visual Choice Buttons */
-.puzzle-ref-img {
-  width: 100%;
-  max-height: 180px;
-  object-fit: cover;
-  border-radius: 10px;
-  margin-bottom: 10px;
-}
-
-.choice-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.choice-btn {
-  width: 100%;
-  text-align: left;
-  padding: 12px 14px;
-  background: #ffffff;
-  border: 1.5px solid #d1d5db;
-  border-radius: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-dark);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.choice-btn:hover {
-  border-color: var(--primary);
-  background: #f0f9ff;
-}
-
-/* 3. Timeline Sorter */
-.timeline-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.timeline-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #ffffff;
-  border: 1px solid #d1d5db;
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 13px;
-  gap: 8px;
-}
-
-.timeline-arrows {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.timeline-arrows button {
-  background: #e5e7eb;
-  border: none;
-  border-radius: 4px;
-  padding: 2px 7px;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-/* 4. Camera Photo Challenge */
-.camera-upload-label {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 14px;
-  background: var(--primary);
-  color: #ffffff;
-  border-radius: 12px;
-  font-weight: 700;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.puzzle-feedback {
-  font-size: 13px;
-  font-weight: 700;
-  padding: 8px 12px;
-  border-radius: 8px;
-  margin-top: 8px;
-}
-
-.puzzle-feedback.error {
-  background: #fee2e2;
-  color: #b91c1c;
+.jigsaw-tile.drop-target {
+  outline: 3px dashed #0a4d68;
+  transform: scale(1.03);
+  z-index: 3;
 }
 
 .btn-link-subtle {
