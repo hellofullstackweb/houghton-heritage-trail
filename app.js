@@ -9,6 +9,7 @@ let isTrackingLocation = false;
 // Persisted Progress State
 let discoveredStops = new Set(JSON.parse(localStorage.getItem('houghton_discovered') || '[]'));
 let solvedPuzzles = new Set(JSON.parse(localStorage.getItem('houghton_solved') || '[]'));
+let skippedPuzzles = new Set(JSON.parse(localStorage.getItem('houghton_skipped') || '[]'));
 
 const HOUGHTON_COORDS = [54.8420, -1.4680];
 
@@ -23,6 +24,7 @@ document.addEventListener("DOMContentLoaded", () => {
 function saveQuestProgress() {
   localStorage.setItem('houghton_discovered', JSON.stringify([...discoveredStops]));
   localStorage.setItem('houghton_solved', JSON.stringify([...solvedPuzzles]));
+  localStorage.setItem('houghton_skipped', JSON.stringify([...skippedPuzzles]));
 }
 
 function registerServiceWorker() {
@@ -141,14 +143,24 @@ function openStoryDrawer(index) {
 
   const puzzleGate = document.getElementById('puzzle-gate');
   const unlockedContent = document.getElementById('unlocked-story-content');
+  const congratsBanner = document.getElementById('puzzle-congrats-banner');
 
   if (hasUnsolvedPuzzle) {
     puzzleGate.classList.remove('hidden');
     unlockedContent.classList.add('hidden');
+    congratsBanner.classList.add('hidden');
     renderJigsawPuzzle(stop);
   } else {
     puzzleGate.classList.add('hidden');
     unlockedContent.classList.remove('hidden');
+
+    // Show congrats banner only if this stop had a puzzle and wasn't skipped
+    if (stop.puzzle && solvedPuzzles.has(stop.id) && !skippedPuzzles.has(stop.id)) {
+      congratsBanner.classList.remove('hidden');
+    } else {
+      congratsBanner.classList.add('hidden');
+    }
+
     updatePinAppearance(index, true);
     renderListView();
   }
@@ -163,7 +175,6 @@ function openStoryDrawer(index) {
     audioEl.load();
   }
 
-  // Update Next button based on whether ANY unvisited stops remain
   const nextBtn = document.getElementById('btn-next-stop');
   const remainingCount = trailData.filter(s => !isStopCompleted(s)).length;
   nextBtn.innerText = remainingCount === 0 ? "Complete Trail 🎉" : "Next Mystery Stop ➔";
@@ -200,12 +211,13 @@ function renderJigsawPuzzle(stop) {
 
   let selectedTileIdx = null;
   let dragSourceIdx = null;
+  let isSolvedLock = false;
 
   const grid = document.createElement('div');
   grid.className = 'jigsaw-grid';
 
   const swapPieces = (idxA, idxB) => {
-    if (idxA === null || idxB === null || idxA === idxB) return;
+    if (isSolvedLock || idxA === null || idxB === null || idxA === idxB) return;
     const temp = order[idxA];
     order[idxA] = order[idxB];
     order[idxB] = temp;
@@ -214,7 +226,12 @@ function renderJigsawPuzzle(stop) {
     drawTiles();
 
     if (order.every((val, idx) => val === idx)) {
-      completeStopPuzzle(stop);
+      isSolvedLock = true;
+      grid.classList.add('solved');
+      // Pause 1.2s so the walker sees the seamless completed image before revealing the story
+      setTimeout(() => {
+        completeStopPuzzle(stop, false);
+      }, 1200);
     }
   };
 
@@ -224,7 +241,7 @@ function renderJigsawPuzzle(stop) {
       const tile = document.createElement('div');
       tile.className = `jigsaw-tile ${selectedTileIdx === currentPos ? 'selected' : ''}`;
       tile.dataset.pos = currentPos;
-      tile.draggable = true;
+      tile.draggable = !isSolvedLock;
 
       const col = pieceId % 3;
       const row = Math.floor(pieceId / 3);
@@ -233,6 +250,7 @@ function renderJigsawPuzzle(stop) {
 
       // 1. Tap-to-Swap support
       tile.addEventListener('click', () => {
+        if (isSolvedLock) return;
         if (selectedTileIdx === null) {
           selectedTileIdx = currentPos;
           drawTiles();
@@ -246,11 +264,13 @@ function renderJigsawPuzzle(stop) {
 
       // 2. Desktop Mouse Drag-and-Drop support
       tile.addEventListener('dragstart', () => {
+        if (isSolvedLock) return;
         dragSourceIdx = currentPos;
         tile.classList.add('dragging');
       });
 
       tile.addEventListener('dragover', (e) => {
+        if (isSolvedLock) return;
         e.preventDefault();
         tile.classList.add('drop-target');
       });
@@ -270,13 +290,14 @@ function renderJigsawPuzzle(stop) {
       });
 
       // 3. Mobile Finger Touch Drag-and-Drop support
-      tile.addEventListener('touchstart', (e) => {
+      tile.addEventListener('touchstart', () => {
+        if (isSolvedLock) return;
         dragSourceIdx = currentPos;
         tile.classList.add('dragging');
       }, { passive: true });
 
       tile.addEventListener('touchmove', (e) => {
-        if (dragSourceIdx === null) return;
+        if (isSolvedLock || dragSourceIdx === null) return;
         const touch = e.touches[0];
         const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
         grid.querySelectorAll('.jigsaw-tile').forEach(t => t.classList.remove('drop-target'));
@@ -288,7 +309,7 @@ function renderJigsawPuzzle(stop) {
       tile.addEventListener('touchend', (e) => {
         tile.classList.remove('dragging');
         grid.querySelectorAll('.jigsaw-tile').forEach(t => t.classList.remove('drop-target'));
-        if (dragSourceIdx === null) return;
+        if (isSolvedLock || dragSourceIdx === null) return;
 
         const touch = e.changedTouches[0];
         const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
@@ -310,8 +331,13 @@ function renderJigsawPuzzle(stop) {
   workspace.appendChild(grid);
 }
 
-function completeStopPuzzle(stop) {
+function completeStopPuzzle(stop, wasSkipped = false) {
   solvedPuzzles.add(stop.id);
+  if (wasSkipped) {
+    skippedPuzzles.add(stop.id);
+  } else {
+    skippedPuzzles.delete(stop.id);
+  }
   saveQuestProgress();
   updatePinAppearance(currentStopIndex, true);
   renderListView();
@@ -322,6 +348,13 @@ function completeStopPuzzle(stop) {
   document.getElementById('story-stop-num').innerText = `MYSTERY LOCATION • UNLOCKED`;
   document.getElementById('puzzle-gate').classList.add('hidden');
   document.getElementById('unlocked-story-content').classList.remove('hidden');
+
+  const congratsBanner = document.getElementById('puzzle-congrats-banner');
+  if (!wasSkipped) {
+    congratsBanner.classList.remove('hidden');
+  } else {
+    congratsBanner.classList.add('hidden');
+  }
 }
 
 // --- Smart Next Unvisited Stop Finder ---
@@ -333,29 +366,28 @@ function getNextUnvisitedStopIndex() {
       return candidateIndex;
     }
   }
-  return -1; // All 10 stops have been discovered
+  return -1;
 }
 
 // --- Reset Trail Progress ---
 function resetAllProgress() {
   localStorage.removeItem('houghton_discovered');
   localStorage.removeItem('houghton_solved');
+  localStorage.removeItem('houghton_skipped');
   discoveredStops.clear();
   solvedPuzzles.clear();
+  skippedPuzzles.clear();
 
-  // Stop any playing audio
   const audioEl = document.getElementById('story-audio');
   audioEl.pause();
   audioEl.currentTime = 0;
 
-  // Hide open drawers/modals and reopen welcome card
   document.getElementById('story-drawer').classList.add('hidden');
   document.getElementById('mini-audio-bar').classList.add('hidden');
   document.getElementById('completion-modal').classList.add('hidden');
   document.getElementById('reset-modal').classList.add('hidden');
   document.getElementById('welcome-sheet').classList.remove('hidden', 'minimized');
 
-  // Re-render pins back to red '?' and refresh list
   renderMarkers();
   renderListView();
 }
@@ -487,10 +519,9 @@ function bindUIEvents() {
   document.getElementById('btn-close-drawer').addEventListener('click', closeStoryDrawer);
 
   document.getElementById('btn-skip-puzzle').addEventListener('click', () => {
-    completeStopPuzzle(trailData[currentStopIndex]);
+    completeStopPuzzle(trailData[currentStopIndex], true);
   });
 
-  // Smart Next Stop: jumps to next unvisited stop, or completes trail if all 10 are done
   document.getElementById('btn-next-stop').addEventListener('click', () => {
     const nextUnvisitedIndex = getNextUnvisitedStopIndex();
     if (nextUnvisitedIndex === -1) {
