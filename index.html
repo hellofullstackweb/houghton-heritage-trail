@@ -29,7 +29,7 @@
       <button id="btn-map-view" class="active">🗺️ Map</button>
       <button id="btn-list-view">📋 List</button>
     </div>
-    <button id="btn-info" class="icon-btn" aria-label="About project">ℹ️</button>
+    <button id="btn-reset-prompt" class="icon-btn" aria-label="Reset trail progress" title="Reset trail progress">🔄</button>
   </header>
 
   <!-- Recenter GPS Button -->
@@ -53,7 +53,7 @@
       </div>
       
       <div id="welcome-collapsible-body">
-        <p class="subtitle">Explore 800 years of local history, ancient halls, and mining heritage. Solve the mystery challenge at each stop to unlock its story!</p>
+        <p class="subtitle">Explore 800 years of local history, ancient halls, and mining heritage across 10 mystery locations.</p>
         
         <div class="badge-row">
           <span class="badge">📍 10 Mystery Stops</span>
@@ -70,7 +70,7 @@
     </div>
   </section>
 
-  <!-- Layer 3: Story & Puzzle Drawer -->
+  <!-- Layer 3: Story & Jigsaw Drawer -->
   <section id="story-drawer" class="sheet bottom-sheet hidden">
     <div class="sheet-handle"></div>
     <button id="btn-close-drawer" class="btn-close" aria-label="Close story">✕</button>
@@ -80,15 +80,14 @@
       <h2 id="story-title">Kepier Hall</h2>
       <p id="story-era" class="meta-tag">Founded 1574</p>
 
-      <!-- INTERACTIVE PUZZLE GATE -->
+      <!-- INTERACTIVE JIGSAW GATE (Shown only when stop has an unsolved jigsaw) -->
       <div id="puzzle-gate" class="puzzle-box hidden">
         <div class="puzzle-badge">🧩 MYSTERY CHALLENGE</div>
         <p id="puzzle-prompt" class="puzzle-prompt"></p>
+        <p class="puzzle-hint-sub">Drag a tile onto another square—or tap two tiles—to swap them into place.</p>
         
-        <!-- Dynamic Puzzle Workspace (Jigsaw / Choice / Timeline / Camera) -->
         <div id="puzzle-workspace" class="puzzle-workspace"></div>
         
-        <p id="puzzle-feedback" class="puzzle-feedback hidden"></p>
         <button id="btn-skip-puzzle" class="btn-link-subtle">Skip puzzle & reveal history ➔</button>
       </div>
 
@@ -137,16 +136,29 @@
     </div>
   </aside>
 
+  <!-- Reset Confirmation Modal -->
+  <section id="reset-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="celebration-icon">🔄</div>
+      <h2>Reset Trail Progress?</h2>
+      <p class="subtitle">This will turn all discovered stops back into red mystery pins and reset the jigsaw puzzle.</p>
+      <div class="confirm-btn-row">
+        <button id="btn-cancel-reset" class="btn-secondary">Cancel</button>
+        <button id="btn-confirm-reset" class="btn-danger">Yes, Reset</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Layer 4: Completion Modal -->
   <section id="completion-modal" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="celebration-icon">🎉</div>
       <h2>Trail Completed!</h2>
-      <p>You've explored the historical mystery stops of Houghton-le-Spring.</p>
+      <p>You've discovered all 10 historical mystery stops of Houghton-le-Spring.</p>
       
       <div class="badge-row summary-box">
         <span class="badge">🚶 ~1.4 km</span>
-        <span class="badge">🏛️ Complete</span>
+        <span class="badge">🏛️ 10 / 10 Discovered</span>
       </div>
 
       <p class="community-callout">Visit Kepier Hall or Acumen community spaces for local events, exhibits, and coffee mornings!</p>
